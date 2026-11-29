@@ -15,12 +15,15 @@ the app flow:
 """
 
 
+import pandas as pd
 import streamlit as st
 
 from src.app_deploy.contract import load_contract
 from src.app_deploy.inference import load_model, predict
 from src.app_deploy.validation import validate
 from src.data.common import read_housing
+
+INFO_COLUMNS = ["Neighborhood", "GrLivArea", "OverallQual", "YearBuilt"]
 
 uploaded = st.file_uploader("csv", type="csv")
 if uploaded is None:
@@ -45,6 +48,7 @@ if report.errors:
     st.stop()
 
 result, meta = predict(load_model(), df)
+table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
 st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
-st.dataframe(result)
-st.download_button("csv", result.to_csv(index=False), "predictions.csv", "text/csv")
+st.dataframe(table)
+st.download_button("csv", table.to_csv(index=False), "predictions.csv", "text/csv")
