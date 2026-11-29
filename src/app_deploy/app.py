@@ -19,8 +19,10 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+from PIL import Image
 
 from src.app_deploy.contract import load_contract
+from src.app_deploy.explain import contributions, figure
 from src.app_deploy.inference import load_model, predict
 from src.app_deploy.validation import validate
 from src.data.common import read_housing
@@ -30,8 +32,6 @@ from src.data.common import read_housing
 #  the information to describe a house
 INFO_COLUMNS = ["Neighborhood", "GrLivArea", "OverallQual", "YearBuilt"]
 
-#  editable fields in the manual form; add or remove freely, the widget type
-#  and its bounds are read from contract.json
 FORM_FIELDS = [
     "OverallQual", "GrLivArea", "Neighborhood", "YearBuilt",
     "TotalBsmtSF", "GarageCars", "FullBath", "BedroomAbvGr",
@@ -53,7 +53,8 @@ LABELS = {
 SCRIPTS = Path(__file__).parent / "scripts"
 SAMPLE_CSV = SCRIPTS / "clean_cases.csv"
 SAMPLE_HOUSES = SCRIPTS / "sample_houses.csv"
-BANNER = Path("reports/figures/banner.png")
+BANNER = Path(__file__).resolve().parents[2] / "reports" / "figures" / "banner.jpg"
+BANNER_RATIO = 6.0  #  width : height, the middle band is kept
 CSS = """
 <style>
 .stApp, .stApp button, .stApp input, .stApp select, .stApp textarea {
@@ -64,6 +65,13 @@ CSS = """
 .stApp span[class*="material-icons"],
 .stApp [class*="icon"] {
     font-family: "Material Symbols Rounded", "Material Icons" !important;
+}
+.block-container,
+[data-testid="stMainBlockContainer"],
+[data-testid="stAppViewBlockContainer"],
+section[data-testid="stMain"] .block-container {
+    padding: 0 3rem 4rem 3rem !important;
+    max-width: 100% !important;
 }
 * { border-radius: 0 !important; }
 </style>
@@ -84,6 +92,16 @@ def money(series):
 @st.cache_data
 def houses():
     return read_housing(SAMPLE_HOUSES)
+
+
+@st.cache_data
+def banner(path, mtime, ratio=BANNER_RATIO):
+    image = Image.open(path)
+    keep = image.width / ratio
+    if image.height > keep:
+        top = round((image.height - keep) / 2)
+        image = image.crop((0, top, image.width, top + round(keep)))
+    return image
 
 
 def field_widget(column, spec, value, numeric):
@@ -167,7 +185,7 @@ with st.sidebar:
         df = manual_row(contract)
 
 if BANNER.exists():
-    st.image(str(BANNER), width="stretch")
+    st.image(banner(BANNER, BANNER.stat().st_mtime), width="stretch")
 st.title("House Price Prediction")
 
 importance_panel, prediction_panel = st.columns(2)
@@ -189,11 +207,34 @@ with prediction_panel:
         with st.expander(f"issues ({len(issues)})", expanded=bool(report.errors)):
             st.dataframe(issue_table(issues), hide_index=True)
 
-    if not report.errors:
-        result, meta = predict(load_model(), df)
-        table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
-        st.dataframe(result_view(table), hide_index=True)
-        st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
-        st.download_button(
-            "download csv", table.to_csv(index=False), "predictions.csv", "text/csv"
+if report.errors:
+    st.stop()
+
+bundle = load_model()
+result, meta = predict(bundle, df)
+table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
+
+with prediction_panel:
+    st.dataframe(result_view(table), hide_index=True)
+    st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
+    st.download_button(
+        "download csv", table.to_csv(index=False), "predictions.csv", "text/csv"
+    )
+
+with importance_panel:
+    position = 0
+    if len(df) > 1:
+        keys = table["Id"].tolist() if "Id" in table else list(range(len(df)))
+        position = keys.index(st.selectbox("row", keys))
+
+    frame, base = contributions(bundle, df.iloc[[position]])
+    price = float(result["PredictedSalePrice"].iloc[position])
+    st.text(f"base={base:,.0f}  contributions={frame['usd'].sum():+,.0f}  price={price:,.0f}")
+    st.pyplot(figure(frame, labeller=label))
+    with st.expander("values"):
+        st.dataframe(
+            pd.DataFrame(
+                {"feature": frame["feature"].map(label), "usd": money(frame["usd"])}
+            ),
+            hide_index=True,
         )
