@@ -2,12 +2,12 @@
 @Thang
 
 Streamlit app:
-- the app includes 3 main layers: contract -> validation -> inference. 
+- the app includes 3 main layers: contract -> validation -> inference.
 - the description of each layer is in the comment of each .py file
 
 the app flow:
     1. Init app (runnable)
-    2. csv_uploader (to upload input) 
+    2. csv_uploader (to upload input)
     3. call validation (layer 2)
     4. call inference (layer 3)
     5. export results !
@@ -23,32 +23,71 @@ from src.app_deploy.inference import load_model, predict
 from src.app_deploy.validation import validate
 from src.data.common import read_housing
 
+
+
+#  the information to describe a house
 INFO_COLUMNS = ["Neighborhood", "GrLivArea", "OverallQual", "YearBuilt"]
+LABELS = {
+    "GrLivArea": "Living Area (sqft)",
+    "OverallQual": "Quality (1-10)",
+    "YearBuilt": "Year Built",
+}
+SAMPLE = "src/app_deploy/scripts/clean_cases.csv"
+CSS = """
+<style>
+html, body, [class*="st-"], .stMarkdown, .stText { font-family: "Courier New", monospace; }
+* { border-radius: 0 !important; }
+</style>
+"""
 
-uploaded = st.file_uploader("csv", type="csv")
-if uploaded is None:
+st.set_page_config(page_title="House Price", layout="centered")
+st.markdown(CSS, unsafe_allow_html=True)
+
+
+def money(series):
+    return series.map(lambda value: "" if pd.isna(value) else f"{value:,.0f}")
+
+
+use_sample = st.checkbox("use sample file")
+source = SAMPLE if use_sample else st.file_uploader("Ames-format CSV, 72 columns", type="csv")
+if source is None:
     st.stop()
+if not use_sample:
+    source.seek(0)
 
-uploaded.seek(0)
-df = read_housing(uploaded)
+df = read_housing(source)
 report = validate(df, load_contract())
+issues = report.errors + report.warnings
 
 st.text(
-    "\n".join(
-        [
-            f"is_valid={report.is_valid}",
-            f"n_rows={report.n_rows}",
-            f"n_missing_cells={report.n_missing_cells}",
-            *(str(issue) for issue in report.errors + report.warnings),
-        ]
-    )
+    f"rows={report.n_rows}  missing_cells={report.n_missing_cells}  "
+    f"errors={len(report.errors)}  warnings={len(report.warnings)}"
 )
+if issues:
+    with st.expander(f"issues ({len(issues)})", expanded=bool(report.errors)):
+        st.dataframe(
+            pd.DataFrame(
+                [(i.level, i.code, i.column, ", ".join(map(str, i.rows))) for i in issues],
+                columns=["level", "code", "column", "rows"],
+            ),
+            hide_index=True,
+        )
 
 if report.errors:
     st.stop()
 
 result, meta = predict(load_model(), df)
 table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
+
+view = pd.DataFrame(index=table.index)
+if "Id" in table:
+    view["Id"] = table["Id"]
+view["Price (USD)"] = money(table["PredictedSalePrice"])
+view["90% Interval"] = money(table["LowerPrice"]) + " - " + money(table["UpperPrice"])
+view["USD/m2"] = money(table["PredictedUSDPerSquareMeter"])
+for column in INFO_COLUMNS:
+    view[LABELS.get(column, column)] = table[column]
+
 st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
-st.dataframe(table)
-st.download_button("csv", table.to_csv(index=False), "predictions.csv", "text/csv")
+st.dataframe(view, hide_index=True)
+st.download_button("download csv", table.to_csv(index=False), "predictions.csv", "text/csv")
