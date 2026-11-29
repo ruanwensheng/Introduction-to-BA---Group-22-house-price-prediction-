@@ -15,6 +15,8 @@ the app flow:
 """
 
 
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
@@ -27,25 +29,95 @@ from src.data.common import read_housing
 
 #  the information to describe a house
 INFO_COLUMNS = ["Neighborhood", "GrLivArea", "OverallQual", "YearBuilt"]
+
+#  editable fields in the manual form; add or remove freely, the widget type
+#  and its bounds are read from contract.json
+FORM_FIELDS = [
+    "OverallQual", "GrLivArea", "Neighborhood", "YearBuilt",
+    "TotalBsmtSF", "GarageCars", "FullBath", "BedroomAbvGr",
+    "LotArea", "YearRemodAdd", "KitchenQual", "1stFlrSF",
+]
 LABELS = {
     "GrLivArea": "Living Area (sqft)",
     "OverallQual": "Quality (1-10)",
     "YearBuilt": "Year Built",
+    "YearRemodAdd": "Year Remodelled",
+    "TotalBsmtSF": "Basement Area (sqft)",
+    "1stFlrSF": "First Floor (sqft)",
+    "GarageCars": "Garage Cars",
+    "FullBath": "Full Bathrooms",
+    "BedroomAbvGr": "Bedrooms",
+    "LotArea": "Lot Area (sqft)",
+    "KitchenQual": "Kitchen Quality",
 }
-SAMPLE = "src/app_deploy/scripts/clean_cases.csv"
+SCRIPTS = Path(__file__).parent / "scripts"
+SAMPLE_CSV = SCRIPTS / "clean_cases.csv"
+SAMPLE_HOUSES = SCRIPTS / "sample_houses.csv"
+BANNER = Path("reports/figures/banner.png")
 CSS = """
 <style>
-html, body, [class*="st-"], .stMarkdown, .stText { font-family: "Courier New", monospace; }
+html, body, [class*="st-"], button, input, select, textarea {
+    font-family: "Times New Roman", Times, serif !important;
+}
 * { border-radius: 0 !important; }
 </style>
 """
 
-st.set_page_config(page_title="House Price", layout="centered")
+st.set_page_config(page_title="House Price", layout="wide")
 st.markdown(CSS, unsafe_allow_html=True)
+
+
+def label(column):
+    return LABELS.get(column, column)
 
 
 def money(series):
     return series.map(lambda value: "" if pd.isna(value) else f"{value:,.0f}")
+
+
+@st.cache_data
+def houses():
+    return read_housing(SAMPLE_HOUSES)
+
+
+def field_widget(column, spec, value, numeric):
+    if numeric:
+        step = 1.0 if spec["max"] - spec["min"] < 100 else 10.0
+        return st.number_input(
+            label(column),
+            min_value=float(spec["min"]),
+            max_value=float(spec["max"]),
+            value=float(value),
+            step=step,
+        )
+    options = spec["allowed"]
+    return st.selectbox(
+        label(column), options, index=options.index(value) if value in options else 0
+    )
+
+
+def manual_row(contract):
+    pool = houses()
+    if "base_id" not in st.session_state:
+        st.session_state.base_id = int(pool["Id"].iloc[0])
+    if st.button("random house", width="stretch"):
+        st.session_state.base_id = int(pool["Id"].sample(1).iloc[0])
+
+    base = pool.loc[pool["Id"].eq(st.session_state.base_id)].copy().reset_index(drop=True)
+    st.caption(f"base house Id {st.session_state.base_id}, {len(contract['columns']) - len(FORM_FIELDS)} other fields kept from it")
+
+    with st.form("house"):
+        edited = {}
+        for column in FORM_FIELDS:
+            numeric = column in contract["num_cols"]
+            spec = contract["num_cols"][column] if numeric else contract["cat_cols"][column]
+            edited[column] = field_widget(column, spec, base.at[0, column], numeric)
+        if not st.form_submit_button("predict", width="stretch"):
+            return None
+
+    for column, value in edited.items():
+        base.at[0, column] = value
+    return base
 
 
 def issue_table(issues):
@@ -63,21 +135,46 @@ def result_view(table):
     view["90% Interval"] = money(table["LowerPrice"]) + " - " + money(table["UpperPrice"])
     view["USD/m2"] = money(table["PredictedUSDPerSquareMeter"])
     for column in INFO_COLUMNS:
-        view[LABELS.get(column, column)] = table[column]
+        view[label(column)] = table[column]
     return view
 
 
-use_sample = st.checkbox("use sample file")
-uploaded = st.file_uploader("Ames-format CSV, 72 columns", type="csv", disabled=use_sample)
-source = SAMPLE if use_sample else uploaded
+contract = load_contract()
 
-if source is not None:
-    if uploaded is not None and not use_sample:
-        uploaded.seek(0)
-    df = read_housing(source)
-    report = validate(df, load_contract())
-    issues = report.errors + report.warnings
+with st.sidebar:
+    st.subheader("How to use")
+    st.write("1. Upload an Ames-format CSV, or")
+    st.write("2. Switch to Form and edit a real house")
+    method = st.radio("input", ["CSV", "Form"], horizontal=True, label_visibility="collapsed")
 
+    st.divider()
+    if method == "CSV":
+        use_sample = st.checkbox("use sample file")
+        uploaded = st.file_uploader("Ames-format CSV, 72 columns", type="csv", disabled=use_sample)
+        source = SAMPLE_CSV if use_sample else uploaded
+        df = None
+        if source is not None:
+            if uploaded is not None and not use_sample:
+                uploaded.seek(0)
+            df = read_housing(source)
+    else:
+        df = manual_row(contract)
+
+if BANNER.exists():
+    st.image(str(BANNER), width="stretch")
+st.title("House Price Prediction")
+
+importance_panel, prediction_panel = st.columns(2)
+importance_panel.subheader("Feature Importance")
+prediction_panel.subheader("Prediction")
+
+if df is None:
+    st.stop()
+
+report = validate(df, contract)
+issues = report.errors + report.warnings
+
+with prediction_panel:
     st.text(
         f"rows={report.n_rows}  missing_cells={report.n_missing_cells}  "
         f"errors={len(report.errors)}  warnings={len(report.warnings)}"
@@ -89,8 +186,8 @@ if source is not None:
     if not report.errors:
         result, meta = predict(load_model(), df)
         table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
-        st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
         st.dataframe(result_view(table), hide_index=True)
+        st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
         st.download_button(
             "download csv", table.to_csv(index=False), "predictions.csv", "text/csv"
         )
