@@ -1,6 +1,6 @@
 {
   "contract_version": "1.0",
-  "generated_on": "2026-11-28",
+  "generated_on": "2026-11-29",
   "source_data": "data/processed/train_cleaned.csv",
   "source_rows": 1460,
   "column_source": "src.models.features.LISTING_INPUTS",
@@ -661,7 +661,7 @@
       "na_means_unknown": false
     },
     "MSZoning": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "C (all)",
         "FV",
@@ -684,7 +684,7 @@
       "na_means_unknown": true
     },
     "Street": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Grvl",
         "Pave"
@@ -701,7 +701,7 @@
       "na_means_unknown": false
     },
     "Alley": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Grvl",
         "NA",
@@ -720,7 +720,7 @@
       "na_means_unknown": false
     },
     "LotShape": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "IR1",
         "IR2",
@@ -741,7 +741,7 @@
       "na_means_unknown": false
     },
     "LandContour": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Bnk",
         "HLS",
@@ -762,7 +762,7 @@
       "na_means_unknown": false
     },
     "LotConfig": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Corner",
         "CulDSac",
@@ -785,7 +785,7 @@
       "na_means_unknown": false
     },
     "LandSlope": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Gtl",
         "Mod",
@@ -804,7 +804,7 @@
       "na_means_unknown": false
     },
     "Neighborhood": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Blmngtn",
         "Blueste",
@@ -852,10 +852,10 @@
         "Timber": 2.6027,
         "IDOTRR": 2.5342,
         "ClearCr": 1.9178,
-        "StoneBr": 1.7123,
         "SWISU": 1.7123,
-        "MeadowV": 1.1644,
+        "StoneBr": 1.7123,
         "Blmngtn": 1.1644,
+        "MeadowV": 1.1644,
         "BrDale": 1.0959,
         "Veenker": 0.7534,
         "NPkVill": 0.6164,
@@ -867,7 +867,7 @@
       "na_means_unknown": false
     },
     "Condition1": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Artery",
         "Feedr",
@@ -898,7 +898,7 @@
       "na_means_unknown": false
     },
     "Condition2": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Artery",
         "Feedr",
@@ -927,7 +927,7 @@
       "na_means_unknown": false
     },
     "BldgType": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "1Fam",
         "2fmCon",
@@ -950,7 +950,7 @@
       "na_means_unknown": false
     },
     "HouseStyle": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "1.5Fin",
         "1.5Unf",
@@ -979,7 +979,7 @@
       "na_means_unknown": false
     },
     "RoofStyle": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Flat",
         "Gable",
@@ -1004,7 +1004,7 @@
       "na_means_unknown": false
     },
     "RoofMatl": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "ClyTile",
         "CompShg",
@@ -1033,7 +1033,7 @@
       "na_means_unknown": false
     },
     "Exterior1st": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "AsbShng",
         "AsphShn",
@@ -1076,7 +1076,7 @@
       "na_means_unknown": true
     },
     "Exterior2nd": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "AsbShng",
         "AsphShn",
@@ -1121,7 +1121,7 @@
       "na_means_unknown": true
     },
     "MasVnrType": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "BrkCmn",
         "BrkFace",
@@ -1142,7 +1142,7 @@
       "na_means_unknown": true
     },
     "ExterQual": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1163,7 +1163,7 @@
       "na_means_unknown": false
     },
     "ExterCond": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1186,7 +1186,7 @@
       "na_means_unknown": false
     },
     "Foundation": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "BrkTil",
         "CBlock",
@@ -1211,7 +1211,7 @@
       "na_means_unknown": false
     },
     "BsmtQual": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1234,7 +1234,7 @@
       "na_means_unknown": false
     },
     "BsmtCond": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Fa",
         "Gd",
@@ -1257,7 +1257,7 @@
       "na_means_unknown": false
     },
     "BsmtExposure": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Av",
         "Gd",
@@ -1280,7 +1280,7 @@
       "na_means_unknown": false
     },
     "BsmtFinType1": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "ALQ",
         "BLQ",
@@ -1307,7 +1307,7 @@
       "na_means_unknown": false
     },
     "BsmtFinType2": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "ALQ",
         "BLQ",
@@ -1334,7 +1334,7 @@
       "na_means_unknown": false
     },
     "Heating": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Floor",
         "GasA",
@@ -1359,7 +1359,7 @@
       "na_means_unknown": false
     },
     "HeatingQC": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1382,7 +1382,7 @@
       "na_means_unknown": false
     },
     "CentralAir": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "N",
         "Y"
@@ -1399,7 +1399,7 @@
       "na_means_unknown": false
     },
     "Electrical": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "FuseA",
         "FuseF",
@@ -1422,7 +1422,7 @@
       "na_means_unknown": true
     },
     "KitchenQual": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1443,7 +1443,7 @@
       "na_means_unknown": true
     },
     "Functional": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Maj1",
         "Maj2",
@@ -1470,7 +1470,7 @@
       "na_means_unknown": true
     },
     "FireplaceQu": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1495,7 +1495,7 @@
       "na_means_unknown": false
     },
     "GarageType": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "2Types",
         "Attchd",
@@ -1522,7 +1522,7 @@
       "na_means_unknown": false
     },
     "GarageFinish": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Fin",
         "NA",
@@ -1543,7 +1543,7 @@
       "na_means_unknown": false
     },
     "GarageQual": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1568,7 +1568,7 @@
       "na_means_unknown": false
     },
     "GarageCond": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1593,7 +1593,7 @@
       "na_means_unknown": false
     },
     "PavedDrive": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "N",
         "P",
@@ -1612,7 +1612,7 @@
       "na_means_unknown": false
     },
     "PoolQC": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Ex",
         "Fa",
@@ -1633,7 +1633,7 @@
       "na_means_unknown": false
     },
     "Fence": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "GdPrv",
         "GdWo",
@@ -1656,7 +1656,7 @@
       "na_means_unknown": false
     },
     "MiscFeature": {
-      "dtype": "str",
+      "dtype": "object",
       "allowed": [
         "Gar2",
         "NA",
