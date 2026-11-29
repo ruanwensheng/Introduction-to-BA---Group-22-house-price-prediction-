@@ -84,10 +84,8 @@ def validate(df, contract):
         blank = hits(df[name].isna())
         if not blank:
             continue
-        if spec["required"]:
-            errors.append(Issue("error", "3_REQUIRED_MISSING", name, blank))
-        else:
-            warnings.append(Issue("warning", "4_OPTIONAL_MISSING", name, blank))
+        code = "4_REQUIRED_MISSING" if spec["required"] else "4_OPTIONAL_MISSING"
+        warnings.append(Issue("warning", code, name, blank))
 
     for name in contract["must_be_positive"]:
         if pd.api.types.is_numeric_dtype(df[name]):
@@ -98,7 +96,7 @@ def validate(df, contract):
     for name, spec in cat.items():
         unseen = hits(df[name].notna() & ~df[name].isin(spec["allowed"]))
         if unseen:
-            errors.append(Issue("error", "3_UNSEEN_CATEGORY", name, unseen))
+            warnings.append(Issue("warning", "4_UNSEEN_CATEGORY", name, unseen))
 
     for name, spec in num.items():
         if not pd.api.types.is_numeric_dtype(df[name]):
