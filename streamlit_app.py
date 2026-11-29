@@ -1,1 +1,3 @@
-from src.app_deploy import app  # noqa: F401
+import runpy
+
+runpy.run_module("src.app_deploy.app", run_name="__main__")
