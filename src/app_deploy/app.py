@@ -48,46 +48,49 @@ def money(series):
     return series.map(lambda value: "" if pd.isna(value) else f"{value:,.0f}")
 
 
+def issue_table(issues):
+    return pd.DataFrame(
+        [(i.level, i.code, i.column, ", ".join(map(str, i.rows))) for i in issues],
+        columns=["level", "code", "column", "rows"],
+    )
+
+
+def result_view(table):
+    view = pd.DataFrame(index=table.index)
+    if "Id" in table:
+        view["Id"] = table["Id"]
+    view["Price (USD)"] = money(table["PredictedSalePrice"])
+    view["90% Interval"] = money(table["LowerPrice"]) + " - " + money(table["UpperPrice"])
+    view["USD/m2"] = money(table["PredictedUSDPerSquareMeter"])
+    for column in INFO_COLUMNS:
+        view[LABELS.get(column, column)] = table[column]
+    return view
+
+
 use_sample = st.checkbox("use sample file")
-source = SAMPLE if use_sample else st.file_uploader("Ames-format CSV, 72 columns", type="csv")
-if source is None:
-    st.stop()
-if not use_sample:
-    source.seek(0)
+uploaded = st.file_uploader("Ames-format CSV, 72 columns", type="csv", disabled=use_sample)
+source = SAMPLE if use_sample else uploaded
 
-df = read_housing(source)
-report = validate(df, load_contract())
-issues = report.errors + report.warnings
+if source is not None:
+    if uploaded is not None and not use_sample:
+        uploaded.seek(0)
+    df = read_housing(source)
+    report = validate(df, load_contract())
+    issues = report.errors + report.warnings
 
-st.text(
-    f"rows={report.n_rows}  missing_cells={report.n_missing_cells}  "
-    f"errors={len(report.errors)}  warnings={len(report.warnings)}"
-)
-if issues:
-    with st.expander(f"issues ({len(issues)})", expanded=bool(report.errors)):
-        st.dataframe(
-            pd.DataFrame(
-                [(i.level, i.code, i.column, ", ".join(map(str, i.rows))) for i in issues],
-                columns=["level", "code", "column", "rows"],
-            ),
-            hide_index=True,
+    st.text(
+        f"rows={report.n_rows}  missing_cells={report.n_missing_cells}  "
+        f"errors={len(report.errors)}  warnings={len(report.warnings)}"
+    )
+    if issues:
+        with st.expander(f"issues ({len(issues)})", expanded=bool(report.errors)):
+            st.dataframe(issue_table(issues), hide_index=True)
+
+    if not report.errors:
+        result, meta = predict(load_model(), df)
+        table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
+        st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
+        st.dataframe(result_view(table), hide_index=True)
+        st.download_button(
+            "download csv", table.to_csv(index=False), "predictions.csv", "text/csv"
         )
-
-if report.errors:
-    st.stop()
-
-result, meta = predict(load_model(), df)
-table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
-
-view = pd.DataFrame(index=table.index)
-if "Id" in table:
-    view["Id"] = table["Id"]
-view["Price (USD)"] = money(table["PredictedSalePrice"])
-view["90% Interval"] = money(table["LowerPrice"]) + " - " + money(table["UpperPrice"])
-view["USD/m2"] = money(table["PredictedUSDPerSquareMeter"])
-for column in INFO_COLUMNS:
-    view[LABELS.get(column, column)] = table[column]
-
-st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
-st.dataframe(view, hide_index=True)
-st.download_button("download csv", table.to_csv(index=False), "predictions.csv", "text/csv")
