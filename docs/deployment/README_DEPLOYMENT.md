@@ -138,15 +138,16 @@ Suggested order for a walkthrough, using files already in the repository:
 
 | Step | File | Shows |
 |---|---|---|
-| 1 | `clean_cases.csv` (3 rows) | prediction, interval, USD/m², SHAP, row selector |
-| 2 | `train_cleaned.csv` (1,460 rows) | PSI 0.000 — the drift metric does not cry wolf |
-| 3 | `sample_houses.csv` (50 rows) | PSI 3.60 — real drift, concentrated in `Neighborhood` |
-| 4 | `extreme_cases.csv` (8 rows) | validation blocks the submission and reports why |
-| 5 | Monitor view | request log, accumulated PSI, distribution comparison |
+| 1 | `sample_houses.csv` (50 rows, uploaded) | prediction, interval, USD/m², SHAP, row selector |
+| 2 | Monitor view | PSI 3.60 — real drift, concentrated in `Neighborhood` |
+| 3 | `test_cleaned.csv` (1,459 rows) | the same features at scale, CSV download |
+| 4 | Monitor view again | PSI falls to 0.04 as the pool grows — accumulation at work |
+| 5 | `extreme_cases.csv` (8 rows) | validation blocks the submission and reports why |
 
-Steps 2 and 3 are the pair worth showing together: the first proves the metric is
-quiet on data that matches training, the second proves it reacts to data that does
-not.
+Steps 2 and 4 are the pair worth showing together: the metric reacts to a batch
+drawn from three neighbourhoods, then settles once representative data arrives.
+
+`DEMO_SCRIPT.md` is the timed narration for this sequence.
 
 ## 7. Related documents
 
