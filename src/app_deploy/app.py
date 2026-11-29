@@ -56,8 +56,14 @@ SAMPLE_HOUSES = SCRIPTS / "sample_houses.csv"
 BANNER = Path("reports/figures/banner.png")
 CSS = """
 <style>
-html, body, [class*="st-"], button, input, select, textarea {
-    font-family: "Times New Roman", Times, serif !important;
+.stApp, .stApp button, .stApp input, .stApp select, .stApp textarea {
+    font-family: "Times New Roman", Times, serif;
+}
+.stApp [data-testid="stIconMaterial"],
+.stApp span[class*="material-symbols"],
+.stApp span[class*="material-icons"],
+.stApp [class*="icon"] {
+    font-family: "Material Symbols Rounded", "Material Icons" !important;
 }
 * { border-radius: 0 !important; }
 </style>
