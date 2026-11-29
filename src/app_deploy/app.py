@@ -15,6 +15,7 @@ the app flow:
 """
 
 
+from hashlib import md5
 from pathlib import Path
 
 import pandas as pd
@@ -24,6 +25,17 @@ from PIL import Image
 from src.app_deploy.contract import load_contract
 from src.app_deploy.explain import contributions, figure
 from src.app_deploy.inference import load_model, predict
+from src.app_deploy.monitor import (
+    MIN_ROWS,
+    distribution,
+    distribution_figure,
+    drift,
+    load_reference,
+    log_event,
+    read_events,
+    read_inputs,
+    record_inputs,
+)
 from src.app_deploy.validation import validate
 from src.data.common import read_housing
 
@@ -163,78 +175,149 @@ def result_view(table):
     return view
 
 
+def record_once(df, report, meta, contract):
+    fingerprint = md5(df.to_csv(index=False).encode()).hexdigest()
+    if st.session_state.get("logged") == fingerprint:
+        return
+    st.session_state.logged = fingerprint
+    if meta is not None:
+        record_inputs(df, contract["columns"])
+    log_event({
+        "model": None if meta is None else meta["model"],
+        "n_rows": report.n_rows,
+        "is_valid": report.is_valid,
+        "n_errors": len(report.errors),
+        "n_warnings": len(report.warnings),
+        "missing_cells": report.n_missing_cells,
+        "latency_ms": None if meta is None else meta["latency_ms"],
+        "price_median": None if meta is None else meta["price_median"],
+    })
+
+
+def monitor_view():
+    events = read_events()
+    if events.empty:
+        st.text("no events logged yet")
+    else:
+        st.text(
+            f"requests={len(events)}  "
+            f"invalid={int((~events['is_valid']).sum())}  "
+            f"rows_scored={int(events['n_rows'].sum())}  "
+            f"median_latency_ms={events['latency_ms'].median():.0f}"
+        )
+        st.dataframe(events.iloc[::-1], hide_index=True)
+
+    inputs = read_inputs()
+    if inputs.empty:
+        return
+
+    reference = load_reference()
+    st.subheader("Drift")
+    if len(inputs) < MIN_ROWS:
+        st.text(f"accumulated={len(inputs)} rows, psi needs at least {MIN_ROWS}")
+    else:
+        st.text(
+            f"accumulated={len(inputs)} rows scored so far  |  "
+            f"psi: <0.10 stable, 0.10-0.25 moderate, >0.25 significant"
+        )
+        st.dataframe(drift(inputs, load_reference()), hide_index=True)
+
+    st.subheader("Distribution")
+    column = st.selectbox(
+        "column", sorted(reference["num_cols"]) + sorted(reference["cat_cols"])
+    )
+    frame, curve = distribution(column, inputs, reference)
+    st.pyplot(distribution_figure(frame, curve, column))
+    with st.expander("values"):
+        st.dataframe(frame, hide_index=True)
+
+
 contract = load_contract()
-
 with st.sidebar:
-    st.subheader("How to use")
-    st.write("1. Upload an Ames-format CSV, or")
-    st.write("2. Switch to Form and edit a real house")
-    method = st.radio("input", ["CSV", "Form"], horizontal=True, label_visibility="collapsed")
-
+    page = st.radio("view", ["Predict", "Monitor"], horizontal=True, label_visibility="collapsed")
     st.divider()
+    if page == "Predict":
+        st.subheader("How to use")
+        st.write("1. Upload an Ames-format CSV, or")
+        st.write("2. Switch to Form and edit a real house")
+
+    method = st.radio("input", ["CSV", "Form"], horizontal=True, label_visibility="collapsed")
+    st.divider()
+
     if method == "CSV":
         use_sample = st.checkbox("use sample file")
-        uploaded = st.file_uploader("Ames-format CSV, 72 columns", type="csv", disabled=use_sample)
+        uploaded = st.file_uploader(
+            "Ames-format CSV, 72 columns", type="csv", disabled=use_sample
+        )
         source = SAMPLE_CSV if use_sample else uploaded
-        df = None
-        if source is not None:
+        if source is None:
+            st.session_state.pop("df", None)
+        else:
             if uploaded is not None and not use_sample:
                 uploaded.seek(0)
-            df = read_housing(source)
-    else:
-        df = manual_row(contract)
+            st.session_state.df = read_housing(source)
+    elif page == "Predict":
+        row = manual_row(contract)
+        if row is not None:
+            st.session_state.df = row
+
+df = st.session_state.get("df")
 
 if BANNER.exists():
     st.image(banner(BANNER, BANNER.stat().st_mtime), width="stretch")
 st.title("House Price Prediction")
 
-importance_panel, prediction_panel = st.columns(2)
-importance_panel.subheader("Feature Importance")
-prediction_panel.subheader("Prediction")
+if page == "Monitor":
+    st.subheader("Monitor")
+    monitor_view()
+elif df is not None:
+    importance_panel, prediction_panel = st.columns(2)
+    importance_panel.subheader("Feature Importance")
+    prediction_panel.subheader("Prediction")
 
-if df is None:
-    st.stop()
+    report = validate(df, contract)
+    issues = report.errors + report.warnings
 
-report = validate(df, contract)
-issues = report.errors + report.warnings
-
-with prediction_panel:
-    st.text(
-        f"rows={report.n_rows}  missing_cells={report.n_missing_cells}  "
-        f"errors={len(report.errors)}  warnings={len(report.warnings)}"
-    )
-    if issues:
-        with st.expander(f"issues ({len(issues)})", expanded=bool(report.errors)):
-            st.dataframe(issue_table(issues), hide_index=True)
-
-if report.errors:
-    st.stop()
-
-bundle = load_model()
-result, meta = predict(bundle, df)
-table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
-
-with prediction_panel:
-    st.dataframe(result_view(table), hide_index=True)
-    st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
-    st.download_button(
-        "download csv", table.to_csv(index=False), "predictions.csv", "text/csv"
-    )
-
-with importance_panel:
-    position = 0
-    if len(df) > 1:
-        keys = table["Id"].tolist() if "Id" in table else list(range(len(df)))
-        position = keys.index(st.selectbox("row", keys))
-
-    frame, base = contributions(bundle, df.iloc[[position]])
-    price = float(result["PredictedSalePrice"].iloc[position])
-    st.text(f"base={base:,.0f}  contributions={frame['usd'].sum():+,.0f}  price={price:,.0f}")
-    st.pyplot(figure(frame, labeller=label))
-    with st.expander("values"):
-        st.dataframe(
-            pd.DataFrame(
-                {"feature": frame["feature"].map(label), "usd": money(frame["usd"])}
-            ),
-            hide_index=True,
+    with prediction_panel:
+        st.text(
+            f"rows={report.n_rows}  missing_cells={report.n_missing_cells}  "
+            f"errors={len(report.errors)}  warnings={len(report.warnings)}"
         )
+        if issues:
+            with st.expander(f"issues ({len(issues)})", expanded=bool(report.errors)):
+                st.dataframe(issue_table(issues), hide_index=True)
+
+    if report.errors:
+        record_once(df, report, None, contract)
+    else:
+        bundle = load_model()
+        result, meta = predict(bundle, df)
+        table = pd.concat([result, df[INFO_COLUMNS]], axis=1)
+        record_once(df, report, meta, contract)
+
+        with prediction_panel:
+            st.dataframe(result_view(table), hide_index=True)
+            st.text("\n".join(f"{key}={value}" for key, value in meta.items()))
+            st.download_button(
+                "download csv", table.to_csv(index=False), "predictions.csv", "text/csv"
+            )
+
+        with importance_panel:
+            position = 0
+            if len(df) > 1:
+                keys = table["Id"].tolist() if "Id" in table else list(range(len(df)))
+                position = keys.index(st.selectbox("row", keys))
+
+            frame, base = contributions(bundle, df.iloc[[position]])
+            price = float(result["PredictedSalePrice"].iloc[position])
+            st.text(
+                f"base={base:,.0f}  contributions={frame['usd'].sum():+,.0f}  price={price:,.0f}"
+            )
+            st.pyplot(figure(frame, labeller=label))
+            with st.expander("values"):
+                st.dataframe(
+                    pd.DataFrame(
+                        {"feature": frame["feature"].map(label), "usd": money(frame["usd"])}
+                    ),
+                    hide_index=True,
+                )

@@ -10,3 +10,6 @@ __pycache__/
 test_predictions.csv
 *.log
 .streamlit/secrets.toml
+# monitoring runtime log
+reports/monitoring/events.jsonl
+reports/monitoring/inputs.csv
