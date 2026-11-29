@@ -239,27 +239,30 @@ with st.sidebar:
     if page == "Predict":
         st.subheader("How to use")
         st.write("1. Upload an Ames-format CSV, or")
-        st.write("2. Switch to Form and edit a real house")
+        st.write("2. Open the form and edit a real house")
 
-    method = st.radio("input", ["CSV", "Form"], horizontal=True, label_visibility="collapsed")
-    st.divider()
+    use_sample = st.checkbox("use sample file")
+    uploaded = st.file_uploader(
+        "Ames-format CSV, 72 columns", type="csv", disabled=use_sample
+    )
+    source = SAMPLE_CSV if use_sample else uploaded
+    token = None if source is None else (getattr(uploaded, "name", "sample"),
+                                         getattr(uploaded, "size", 0))
 
-    if method == "CSV":
-        use_sample = st.checkbox("use sample file")
-        uploaded = st.file_uploader(
-            "Ames-format CSV, 72 columns", type="csv", disabled=use_sample
-        )
-        source = SAMPLE_CSV if use_sample else uploaded
-        if source is None:
-            st.session_state.pop("df", None)
-        else:
-            if uploaded is not None and not use_sample:
-                uploaded.seek(0)
-            st.session_state.df = read_housing(source)
-    elif page == "Predict":
+    with st.expander("form"):
         row = manual_row(contract)
-        if row is not None:
-            st.session_state.df = row
+
+if token != st.session_state.get("csv_token"):
+    st.session_state.csv_token = token
+    if token is None:
+        st.session_state.pop("df", None)
+    else:
+        if uploaded is not None and not use_sample:
+            uploaded.seek(0)
+        st.session_state.df = read_housing(source)
+
+if row is not None:
+    st.session_state.df = row
 
 df = st.session_state.get("df")
 
